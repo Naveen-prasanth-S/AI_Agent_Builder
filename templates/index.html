@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>AI Agent Builder</title>
+
+    <!-- Bootstrap -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <!-- Bootstrap Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
+
+    <style>
+        body {
+            background: #f5f7fa;
+        }
+
+        .main-card {
+            border-radius: 15px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+        }
+
+        .chat-area {
+            height: 320px;
+            overflow-y: auto;
+            background: #f8f9fb;
+            border-radius: 10px;
+            padding: 10px;
+        }
+
+        .user-msg {
+            background: #0d6efd;
+            color: white;
+            padding: 10px;
+            border-radius: 12px;
+            max-width: 70%;
+            margin-left: auto;
+            margin-bottom: 8px;
+        }
+
+        .agent-msg {
+            background: #e9ecef;
+            padding: 10px;
+            border-radius: 12px;
+            max-width: 70%;
+            margin-right: auto;
+            margin-bottom: 8px;
+        }
+
+        .mic-active {
+            background-color: red !important;
+            color: white !important;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container mt-5">
+
+    <!-- TITLE -->
+    <div class="text-center mb-4">
+        <h2><i class="bi bi-cpu"></i> AI Agent Builder</h2>
+        <p class="text-muted">Create and interact with custom AI agents instantly</p>
+    </div>
+
+    <!-- CREATE AGENT -->
+    <div class="card main-card p-4 mb-4">
+        <h5><i class="bi bi-gear"></i> Create Agent</h5>
+
+        <div class="input-group mt-3">
+            <input type="text" id="userInput" class="form-control"
+                   placeholder="Describe your agent..." onkeypress="handleEnter(event)">
+
+            <!-- MIC BUTTON -->
+            <button id="micBtn" class="btn btn-outline-secondary" onclick="startVoice()">
+                <i class="bi bi-mic"></i>
+            </button>
+
+            <button class="btn btn-primary" onclick="createAgent()">
+                <i class="bi bi-lightning"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- 🔥 FILE UPLOAD (ADD-ON ONLY) -->
+<div class="card main-card p-4 mb-4">
+    <h5><i class="bi bi-upload"></i> Upload Document</h5>
+
+    <input type="file" id="fileInput" class="form-control mt-2">
+
+    <button class="btn btn-primary mt-2" onclick="uploadFile()">
+        <i class="bi bi-cloud-upload"></i> Upload & Process
+    </button>
+</div>
+
+    <!-- AGENT LIST -->
+    <div class="card main-card p-3 mb-4">
+        <h5><i class="bi bi-list"></i> Agents</h5>
+        <ul id="agentList" class="list-group mt-2"></ul>
+    </div>
+
+    <!-- AGENT DETAILS -->
+    <div id="agentCard" class="card main-card p-4 mb-4" style="display:none;">
+        <h5><i class="bi bi-person-badge"></i> Agent Details</h5>
+
+        <div class="row mt-3">
+            <div class="col-md-6"><b>Name:</b> <span id="name"></span></div>
+            <div class="col-md-6"><b>Role:</b> <span id="role"></span></div>
+        </div>
+
+        <div class="mt-2"><b>Tone:</b> <span id="tone"></span></div>
+        <div class="mt-2"><b>Instructions:</b> <span id="instructions"></span></div>
+    </div>
+    
+    <!-- CHAT -->
+    <div id="chatBox" class="card main-card p-4" style="display:none;">
+        <h5><i class="bi bi-chat-dots"></i> Chat</h5>
+
+        <div id="chatArea" class="chat-area mt-3"></div>
+
+        <div class="input-group mt-3">
+            <input type="text" id="message" class="form-control"
+                   placeholder="Type your message..." onkeypress="handleChatEnter(event)">
+
+            <button class="btn btn-success" onclick="sendMessage()">
+                <i class="bi bi-send"></i>
+            </button>
+        </div>
+    </div>
+
+</div>
+
+<!-- LOADER -->
+<div id="loader" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%;
+    background:rgba(255,255,255,0.7); z-index:999;">
+    <div class="d-flex justify-content-center align-items-center" style="height:100%;">
+        <div class="spinner-border text-primary" style="width:3rem; height:3rem;"></div>
+    </div>
+</div>
+
+<script>
+let agentData = null;
+
+// --------------------
+// LOADER
+// --------------------
+function showLoader(){
+    document.getElementById("loader").style.display = "block";
+}
+function hideLoader(){
+    document.getElementById("loader").style.display = "none";
+}
+
+// --------------------
+// ENTER KEY SUPPORT
+// --------------------
+function handleEnter(e){
+    if(e.key === "Enter") createAgent();
+}
+function handleChatEnter(e){
+    if(e.key === "Enter") sendMessage();
+}
+
+// --------------------
+// CREATE AGENT
+// --------------------
+async function createAgent() {
+
+    const input = document.getElementById("userInput").value;
+    if(!input) return;
+
+    showLoader();
+
+    const res = await fetch("/create-agent", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({input: input})
+    });
+
+    const data = await res.json();
+
+    hideLoader();
+
+    if(data.error){
+        alert("Error generating agent");
+        return;
+    }
+
+    updateAgentList(data.all_agents);
+}
+
+// --------------------
+// UPDATE AGENT LIST
+// --------------------
+function updateAgentList(agents){
+
+    const list = document.getElementById("agentList");
+    list.innerHTML = "";
+
+    agents.forEach(agent => {
+
+        const item = document.createElement("li");
+        item.className = "list-group-item list-group-item-action";
+
+        item.innerHTML = `<i class="bi bi-robot me-2"></i> ${agent.name}`;
+
+        item.onclick = () => selectAgent(agent);
+
+        list.appendChild(item);
+    });
+}
+
+// --------------------
+// SELECT AGENT
+// --------------------
+function selectAgent(agent){
+
+    agentData = agent;
+
+    document.getElementById("agentCard").style.display = "block";
+    document.getElementById("chatBox").style.display = "block";
+
+    document.getElementById("name").innerText = agent.name;
+    document.getElementById("role").innerText = agent.role;
+    document.getElementById("tone").innerText = agent.tone;
+    document.getElementById("instructions").innerText = agent.instructions;
+
+    document.getElementById("chatArea").innerHTML = "";
+}
+
+// --------------------
+// SEND MESSAGE
+// --------------------
+async function sendMessage() {
+
+    const messageInput = document.getElementById("message");
+    const message = messageInput.value;
+
+    if(!message) return;
+
+    addMessage("user", message);
+    messageInput.value = "";
+
+    showLoader();
+
+    const res = await fetch("/chat", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+            agent: agentData,
+            message: message
+        })
+    });
+
+    const data = await res.json();
+
+    hideLoader();
+
+    addMessage("agent", data.response);
+}
+
+// --------------------
+// ADD MESSAGE
+// --------------------
+function addMessage(sender, text) {
+
+    const chatArea = document.getElementById("chatArea");
+
+    const msgDiv = document.createElement("div");
+
+    msgDiv.className = sender === "user" ? "user-msg" : "agent-msg";
+
+    msgDiv.innerText = text;
+
+    chatArea.appendChild(msgDiv);
+    chatArea.scrollTop = chatArea.scrollHeight;
+}
+
+// --------------------
+// VOICE INPUT 🎤
+// --------------------
+function startVoice(){
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    if(!SpeechRecognition){
+        alert("Voice not supported");
+        return;
+    }
+
+    const recognition = new SpeechRecognition();
+    const micBtn = document.getElementById("micBtn");
+
+    recognition.start();
+    micBtn.classList.add("mic-active");
+
+    recognition.onresult = function(event){
+        const text = event.results[0][0].transcript;
+        document.getElementById("userInput").value = text;
+
+        micBtn.classList.remove("mic-active");
+    };
+
+    recognition.onerror = function(){
+        micBtn.classList.remove("mic-active");
+        alert("Voice error");
+    };
+}
+
+// 🔥 FILE UPLOAD FUNCTION (ADD-ON ONLY)
+async function uploadFile() {
+
+    const file = document.getElementById("fileInput").files[0];
+
+    if(!file || !agentData){
+        alert("Select file and agent first");
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("agent", JSON.stringify(agentData));
+
+    showLoader();
+
+    const res = await fetch("/upload", {
+        method: "POST",
+        body: formData
+    });
+
+    const data = await res.json();
+
+    hideLoader();
+
+    if(data.error){
+        alert(data.error);
+        return;
+    }
+
+    addMessage("user", "[Document Uploaded]");
+    addMessage("agent", data.response);
+}
+</script>
+
+</body>
+</html>
